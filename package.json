@@ -23,6 +23,7 @@
     "lucide-static": "^0.536.0",
     "marked": "^16.4.0",
     "quickjs-emscripten": "^0.32.0",
-    "skulpt": "^1.2.0"
+    "skulpt": "^1.2.0",
+    "undici": "^7.30.3"
   }
 }

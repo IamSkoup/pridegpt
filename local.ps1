@@ -1,5 +1,13 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+if (!$Offline) {
+ $env:LOCAL_SERVAL='false'
+ $gateway=[uri]'https://ai-gateway.kilo.ai'
+ $proxy=[Net.WebRequest]::DefaultWebProxy.GetProxy($gateway)
+ if (!$env:KILO_HTTPS_PROXY -and $proxy -ne $gateway) { $env:KILO_HTTPS_PROXY=$proxy.AbsoluteUri }
+ node --env-file-if-exists=.env server/main.js
+ exit $LASTEXITCODE
+}
 $runtime = Join-Path $PSScriptRoot '../../work'
 if (!(Test-Path "$runtime/llama/llama-server.exe") -or !(Test-Path "$runtime/qwen.gguf")) { throw 'See README.md for local model setup.' }
 if (!(Test-NetConnection 127.0.0.1 -Port 4318 -InformationLevel Quiet -WarningAction SilentlyContinue)){

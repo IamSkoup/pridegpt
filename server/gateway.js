@@ -1,11 +1,13 @@
+import {kiloFetch} from './kilo-fetch.js';
 import {readFileSync,mkdirSync,writeFileSync,readFileSync as load} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {read,change,fail,bucket,cloud} from './store.js';
 import {allowed,activePlan,counted,maxTokens,defaultPrompt,defaultPlans} from './policy.js';
+import {catalogue} from './catalog.js';
 import {reserve,settle} from './meter.js';
 import {defaults as toolCosts} from './tools.js';
 const e=process.env,providers=JSON.parse(readFileSync(new URL('../providers.json',import.meta.url)));
-export async function config(){return {toolCosts,plans:defaultPlans,models:providers.models,prompt:defaultPrompt,maintenance:false,dailyUSD:Number(e.GLOBAL_DAILY_USD||0),monthlyUSD:Number(e.GLOBAL_MONTHLY_USD||0),...await read('config')};}
+export async function config(){return {toolCosts,plans:defaultPlans,prompt:defaultPrompt,maintenance:false,dailyUSD:Number(e.GLOBAL_DAILY_USD||0),monthlyUSD:Number(e.GLOBAL_MONTHLY_USD||0),...await read('config')};}
 export async function* chunks(body){
  const decoder=new TextDecoder();
  async function* lines(){
@@ -43,29 +45,30 @@ export async function generate(user,b,res){
  if(!/^[a-f0-9-]{36}$/.test(id))fail(400,'Неверный идентификатор');
  if(mode==='image')return generateImage(user,b,cfg,plan,res);
  const local=e.LOCAL_SERVAL==='true'&&family==='Serval';
- if(!local&&(!e.KILO_API_KEY||e.ALLOW_PAID_MODELS!=='true'))fail(503,'Шлюз моделей пока не подключён. Сообщение сохранено в диалоге.');
+
  if(!Array.isArray(b.messages)||!b.messages.length||b.messages.length>80)fail(400,'Некорректная история');
- const m=local?{id:'pride-local',inputUsdPerMillion:0,outputUsdPerMillion:0,reasoningEfforts:[],contextLength:8192,inputModalities:['text']}:cfg.models[family], prefs=user.prefs||{};
- const messages=[{role:'system',content:cfg.prompt+'\nРежим '+mode+'. Предпочтения пользователя с меньшим приоритетом: '+JSON.stringify({name:user.name,style:prefs.style,length:prefs.length,instructions:prefs.instructions,memory:!b.temporary&&prefs.memoryEnabled?prefs.memory:''})},...b.messages.map(x=>{
+ const m=local?{id:'pride-local',inputUsdPerMillion:0,outputUsdPerMillion:0,reasoningEfforts:[],contextLength:8192,inputModalities:['text']}:(await catalogue())[family], prefs=user.prefs||{};
+ if(!m)fail(503,'Бесплатная модель недоступна в каталоге Kilo. Выберите другую.');
+ const messages=[{role:'system',content:cfg.prompt+'\nРежим '+mode+'. Предпочтения пользователя с меньшим приоритетом: '+JSON.stringify({style:prefs.style,length:prefs.length,instructions:prefs.instructions,memory:!b.temporary&&prefs.memoryEnabled?prefs.memory:''})},...b.messages.map(x=>{
  if(!['user','assistant'].includes(x.role)||typeof x.content!=='string')fail(400,'Неверное сообщение');
  return {role:x.role,content:x.content};})];
- if(b.image){if(!m.inputModalities.includes('image'))fail(422,'Этой модели нужен текстовый файл. Для изображений выберите Leopard или Lion.');
+ if(b.image){if(!m.inputModalities.includes('image'))fail(422,'Этой модели нужен текстовый файл. Для изображений выберите модель с поддержкой изображений.');
  if(!/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(b.image)||b.image.length>650000)fail(400,'Неверное изображение');const last=messages.at(-1);last.content=[{type:'text',text:last.content},{type:'image_url',image_url:{url:b.image}}];}
  const input=Buffer.byteLength(JSON.stringify(messages))+256,output=maxTokens[level];
  if(input+output>m.contextLength)fail(413,'Контекст слишком велик. Начните новую ветку.');
- const weight=1+Object.keys(cfg.models).indexOf(family),bill=counted(plan,mode,level);
+ const weight=1+Object.keys(providers.freeModels).indexOf(family),bill=counted(plan,mode,level);
  const maximum=(input*m.inputUsdPerMillion+output*m.outputUsdPerMillion)/1e6;
  const budget=bill?(input+output)*weight:0;
  await reserve(uid,id,cfg.plans[plan],budget,false,maximum,cfg);
  const controller=new AbortController(),signal=AbortSignal.any([controller.signal,AbortSignal.timeout(115000)]);
  res.on('close',()=>controller.abort());let usage,delivered='',started=false;
  try{
- const effort=['very_high','max','ultra'].includes(level)?'high':level;
- const upstream=await fetch((local?'http://127.0.0.1:4318/v1':e.KILO_BASE_URL||providers.baseUrl)+'/chat/completions',{method:'POST',headers:{...(!local&&{Authorization:'Bearer '+e.KILO_API_KEY}),'Content-Type':'application/json'},signal,body:JSON.stringify({model:m.id,messages,stream:true,stream_options:{include_usage:true},max_tokens:output,...(m.reasoningEfforts?.includes(effort)&&{reasoning:{effort}})})});
- if(!upstream.ok)fail(upstream.status===429?429:502,'Шлюз моделей вернул HTTP '+upstream.status);
+ const effort=level==='low'||level==='medium'?(m.reasoningEfforts.includes('none')?'none':'low'):'high';
+ const upstream=await (local?fetch:kiloFetch)((local?'http://127.0.0.1:4318/v1':providers.baseUrl)+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({model:m.id,messages,stream:true,stream_options:{include_usage:true},max_tokens:output,...(m.reasoningEfforts?.includes(effort)&&{reasoning:{effort}})})});
+ if(!upstream.ok)fail(upstream.status===429?429:502,upstream.status===429?'Лимит бесплатного шлюза Kilo. Повторите позже.':'Шлюз моделей вернул HTTP '+upstream.status);
  started=true;res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store'});
  for await(const event of chunks(upstream.body)){if(event.usage)usage=event.usage;const delta=event.choices?.[0]?.delta?.content;if(typeof delta==='string'){delivered+=delta;res.write(JSON.stringify({delta})+'\n');}}
- if(!delivered)fail(502,'Модель не прислала текст');
+ if(!delivered)fail(502,'Модель завершила генерацию без текста. Попробуйте более высокий уровень или повторите запрос.');
  res.write(JSON.stringify({done:true})+'\n');
  }finally{
  const actual=usage?(Number(usage.cost??((usage.prompt_tokens*m.inputUsdPerMillion+usage.completion_tokens*m.outputUsdPerMillion)/1e6))):started?maximum:0;

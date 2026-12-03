@@ -1,3 +1,5 @@
+import {catalogue} from './catalog.js';
+import {kiloFetch} from './kilo-fetch.js';
 import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {existsSync} from 'node:fs';
@@ -21,7 +23,6 @@ export async function invoke(name,args,ctx){
  if(!Object.hasOwn(defaults,name)||!Number.isSafeInteger(cost)||cost<0)fail(403,'Инструмент отключён');
  if(name==='generate_image')fail(422,'Для генерации откройте режим изображений');
  if(name==='edit_project'&&!advanced(pl))fail(403,'Требуется Primal');
- if(name==='analyze_image'&&(!process.env.VISION_BASE_URL||!process.env.VISION_MODEL||process.env.VISION_FREE_ONLY!=='true'))fail(503,'Бесплатный Vision-сервер ещё не подключён');
  const id=randomUUID();await reserve(uid,id,cfg.plans[pl],cost,false,0,cfg);let good=false;
  try{ctx.status?.(name);
  let result;
@@ -30,7 +31,7 @@ export async function invoke(name,args,ctx){
  if(name==='read_file'){const f=ctx.files[args.index];if(!f)fail(400,'Нет вложения');result=await worker({op:'read',name:basename(f.name),data:f.data});}
  if(name==='execute_python'||name==='execute_javascript')result=await execute(name.slice(8),args.code);
  if(name==='edit_project'){if(!args.path||!args.content||args.path.includes('..'))fail(400,'Неверный путь');result={proposal:{path:args.path,content:args.content},preview:'Изменение требует применения в редакторе'};}
- if(name==='analyze_image'){const img=args.data;if(!/^data:image\/(png|jpeg|webp);base64,/.test(img)||img.length>1600000)fail(400,'Некорректное изображение');const r=await fetch(process.env.VISION_BASE_URL+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(process.env.VISION_API_KEY&&{Authorization:'Bearer '+process.env.VISION_API_KEY})},body:JSON.stringify({model:process.env.VISION_MODEL,max_tokens:512,messages:[{role:'user',content:[{type:'text',text:args.question||'Опиши видимое изображение, текст и данные. Отметь неуверенность.'},{type:'image_url',image_url:{url:img}}]}]}),signal:AbortSignal.timeout(45000)});if(!r.ok)fail(502,'Vision HTTP '+r.status);result={text:(await r.json()).choices[0].message.content};}
+ if(name==='analyze_image'){const img=args.data;if(!/^data:image\/(png|jpeg|webp);base64,/.test(img)||img.length>1600000)fail(400,'Некорректное изображение');const local=process.env.VISION_FREE_ONLY==='true'&&process.env.VISION_BASE_URL;const vision=local?process.env.VISION_MODEL:Object.values(await catalogue()).find(m=>m.inputModalities.includes('image'))?.id;if(!vision)fail(503,'Бесплатная модель для изображений сейчас недоступна');const r=await (local?fetch:kiloFetch)((local||'https://ai-gateway.kilo.ai/api/v1')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(local&&process.env.VISION_API_KEY&&{Authorization:'Bearer '+process.env.VISION_API_KEY})},body:JSON.stringify({model:vision,...(!local&&{reasoning:{effort:'none'}}),max_tokens:512,messages:[{role:'user',content:[{type:'text',text:args.question||'Опиши видимое изображение, текст и данные. Отметь неуверенность.'},{type:'image_url',image_url:{url:img}}]}]}),signal:AbortSignal.timeout(45000)});if(!r.ok)fail(502,'Vision HTTP '+r.status);const content=(await r.json()).choices?.[0]?.message?.content;if(!content)fail(502,'Модель не прислала описание изображения');result={text:content};}
  if(['create_archive','create_file'].includes(name)){
  const fileName=basename(String(args.name||'result.zip')).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,120);
  const payload=await worker({op:'create',name:fileName,text:String(args.text||'').slice(0,120000),files:args.files});

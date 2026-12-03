@@ -12,5 +12,18 @@ service cloud.firestore {
         && request.resource.data.state == 'queued' && request.resource.data.created == request.time
         && (resource == null || resource.data.state in ['done','error'] || resource.data.created < request.time - duration.value(3,'m'));
     }
+    match /users/{uid}/prideGatewayRequests/{slot} {
+      function owner() { return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true; }
+      allow update: if owner() && (slot == 'current' || (slot == 'generation' && request.resource.data.path == 'assist')) && resource.data.state in ['queued','running']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']) && request.resource.data.state == 'cancelled';
+      allow get: if owner();
+      allow create, update: if owner() && (slot == 'current' || (slot == 'generation' && request.resource.data.path == 'assist'))
+        && request.resource.data.keys().hasOnly(['id','path','body','state','created'])
+        && request.resource.data.id is string && request.resource.data.id.size() == 36
+        && request.resource.data.path is string && request.resource.data.path.size() <= 85
+        && request.resource.data.body is string && request.resource.data.body.size() <= 700000
+        && request.resource.data.state == 'queued' && request.resource.data.created == request.time
+        && (resource == null || resource.data.state in ['done','error','cancelled'] || resource.data.created < request.time - duration.value(3,'m'));
+    }
   }
 }

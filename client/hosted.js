@@ -1,33 +1,42 @@
 import {getApp} from 'firebase/app';
 import {getAuth} from 'firebase/auth';
-import {getFirestore,doc,onSnapshot,setDoc,serverTimestamp} from 'firebase/firestore';
-
+import {getFirestore,doc,onSnapshot,setDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
 export async function hosted(path,data,raw,signal){
- if(path==='config'){
-  const response=await fetch('/hosting-config.json');
-  return response.json();
- }
+ if(path==='config')return (await fetch('/hosting-config.json',{cache:'no-store'})).json();
  const user=getAuth(getApp()).currentUser;
  if(!user?.emailVerified)throw Error('Войдите и подтвердите электронную почту');
- const ref=doc(getFirestore(),'users',user.uid,'prideRequests','current');
+ const db=getFirestore(),ref=doc(db,'users',user.uid,'prideGatewayRequests',path==='assist'?'generation':'current');
  const id=crypto.randomUUID(),body=JSON.stringify(data??null);
- if(new Blob([body]).size>700000)throw Error('Запрос превышает лимит публичного сервера 700 КБ');
+ if(new Blob([body]).size>700000)throw Error('Для публичного сервера уменьшите размер вложений до 700 КБ вместе с историей');
+ signal?.throwIfAborted();
  await setDoc(ref,{id,path,body,state:'queued',created:serverTimestamp()});
- const result=await new Promise((resolve,reject)=>{
-  let stop=()=>{};
-  const finish=(fn,value)=>{stop();clearTimeout(timer);signal?.removeEventListener('abort',abort);fn(value);};
-  const abort=()=>finish(reject,new DOMException('Остановлено','AbortError'));
-  const timer=setTimeout(()=>finish(reject,Error('Сервер модели не успел ответить')),150000);
-  stop=onSnapshot(ref,snap=>{
-   const row=snap.data();
-   if(row?.id!==id)return;
-   if(row.state==='error')finish(reject,Error(row.error));
-   if(row.state==='done')finish(resolve,row);
-  },error=>finish(reject,error));
-  signal?.addEventListener('abort',abort,{once:true});
-  if(signal?.aborted)abort();
+ let stop=()=>{},cancel,offset=0;
+ const stream=new ReadableStream({
+  start(controller){
+   const finish=()=>{clearTimeout(timer);stop();signal?.removeEventListener('abort',cancel);};
+   cancel=()=>{
+    finish();
+    runTransaction(db,async tx=>{
+     const r=(await tx.get(ref)).data();
+     if(r?.id===id&&['queued','running'].includes(r.state))tx.update(ref,{state:'cancelled'});
+    }).catch(()=>{});
+    controller.error(new DOMException('Остановлено','AbortError'));
+   };
+   const timer=setTimeout(()=>{finish();controller.error(Error('Сервер PrideGPT не успел ответить'));},150000);
+   stop=onSnapshot(ref,snap=>{
+    const r=snap.data();
+    if(!r||r.id!==id){finish();controller.error(Error('Открыт другой запрос'));return;}
+    if(['error','cancelled'].includes(r.state)){finish();controller.error(Error(r.error||'Остановлено'));return;}
+    if(r.output){
+     const bytes=Uint8Array.from(atob(r.output),c=>c.charCodeAt(0));
+     if(bytes.length>offset){controller.enqueue(bytes.subarray(offset));offset=bytes.length;}
+    }
+    if(r.state==='done'){finish();controller.close();}
+   },e=>{finish();controller.error(e);});
+   signal?.addEventListener('abort',cancel,{once:true});
+   if(signal?.aborted)cancel();
+  }
  });
- const bytes=Uint8Array.from(atob(result.output),c=>c.charCodeAt(0));
- const response=new Response(bytes,{headers:{'Content-Type':result.type}});
+ const response=new Response(stream);
  return raw?response:response.json();
 }

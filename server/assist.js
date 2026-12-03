@@ -30,7 +30,7 @@ export async function assist(user,b,res){
  for(const step of await chooseSteps(ctx,text,actions)){const i=step.index,f=files[i];
  const mime=/\.png$/i.test(f.name)?'png':/\.jpe?g$/i.test(f.name)?'jpeg':/\.webp$/i.test(f.name)?'webp':'';
  if(mime)notes.push((await run('analyze_image',{data:'data:image/'+mime+';base64,'+f.data,question:text})).text);
- else{let r=await run('read_file',{index:i});notes.push(f.name+'\n'+r.text);for(const img of r.images){if(!process.env.VISION_BASE_URL){notes.push('Страница '+img.page+': изображение извлечено, Vision недоступен.');continue;}notes.push((await run('analyze_image',{data:img.data,question:text})).text);}}}
+ else{let r=await run('read_file',{index:i});notes.push(f.name+'\n'+r.text);for(const img of r.images){notes.push((await run('analyze_image',{data:img.data,question:text})).text);}}}
  const code=text.match(/```(python|py|javascript|js)\s*\n([\s\S]*?)```/i);
  if(code&&/выполни|запусти|execute|run\b/i.test(text)){let r=await run(/^py/i.test(code[1])?'execute_python':'execute_javascript',{code:code[2]});event({delta:'Вывод программы\n\n```text\n'+r.output+'\n```'});event({done:true});return;}
  let format=/(создай|создать|составь|подготовь|сгенерируй|сохрани|сделай|выгрузи|экспорт|create|write|export|generate)/i.test(text)&&text.match(/\b(pdf|docx|xlsx|pptx|zip|html|css|js|java|cpp|py|txt|csv|json)\b/i)?.[1]?.toLowerCase();

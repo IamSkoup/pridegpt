@@ -1,1 +1,25 @@
-{"indexes":[],"fieldOverrides":[{"collectionGroup":"prideRequests","fieldPath":"state","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION_GROUP"}]}]}
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "prideRequests",
+      "fieldPath": "state",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "prideGatewayRequests",
+      "fieldPath": "state",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    }
+  ]
+}

@@ -1,41 +1,7 @@
 {
-  "verifiedOn": "2026-12-02",
+  "verifiedOn": "2026-12-03",
   "catalogue": "https://ai-gateway.kilo.ai/api/v1/models",
   "baseUrl": "https://ai-gateway.kilo.ai/api/v1",
-  "models": {
-    "Serval": {
-      "id": "openai/gpt-oss-20b",
-      "inputUsdPerMillion": 0.017,
-      "outputUsdPerMillion": 0.085,
-      "reasoningEfforts": ["low", "medium", "high"],
-      "inputModalities": ["text"],
-      "contextLength": 131072
-    },
-    "Cheetah": {
-      "id": "openai/gpt-oss-120b",
-      "inputUsdPerMillion": 0.03,
-      "outputUsdPerMillion": 0.15,
-      "reasoningEfforts": ["low", "medium", "high"],
-      "inputModalities": ["text"],
-      "contextLength": 131072
-    },
-    "Leopard": {
-      "id": "google/gemini-2.5-flash",
-      "inputUsdPerMillion": 0.30,
-      "outputUsdPerMillion": 2.50,
-      "reasoningEfforts": ["low", "medium", "high"],
-      "inputModalities": ["text", "image", "pdf"],
-      "contextLength": 1000000
-    },
-    "Lion": {
-      "id": "google/gemini-2.5-pro",
-      "inputUsdPerMillion": 1.25,
-      "outputUsdPerMillion": 10.00,
-      "reasoningEfforts": ["low", "medium", "high"],
-      "inputModalities": ["text", "image", "pdf"],
-      "contextLength": 1048576
-    }
-  },
   "image": {
     "provider": "cloudflare",
     "model": "@cf/black-forest-labs/flux-1-schnell",
@@ -45,5 +11,11 @@
     "neuronsPerTile": 4.8,
     "neuronsPerStep": 9.6,
     "freeDailyAccountNeurons": 10000
+  },
+  "freeModels": {
+    "Serval": "baidu/ernie-5.5-flash-preview:free",
+    "Cheetah": "liquid/lfm-3-1.7b:free",
+    "Leopard": "recursive/flint-v1.1:free",
+    "Lion": "particle-ai/particle-1:free"
   }
 }
