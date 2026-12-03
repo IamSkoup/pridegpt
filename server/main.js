@@ -1,3 +1,4 @@
+import {startRelay} from './relay.js';
 import {validateRelease} from './release.js';
 import {assist} from './assist.js';
 import http from 'node:http';
@@ -65,3 +66,5 @@ const server=http.createServer(async(req,res)=>{try{
  fail(404,'Не найдено');
  }catch(err){if(res.destroyed)return;if(res.headersSent){res.end(JSON.stringify({error:err.status?err.message:'Ответ прерван'})+'\n');return;}res.statusCode=err.status||500;json(res,{error:err.status?err.message:'Внутренняя ошибка сервера'});if(!err.status)console.error(err.name,err.code||'unexpected');}});
 server.listen(Number(e.PORT||4317),e.HOST||'127.0.0.1',()=>console.log('PrideGPT listening on '+server.address().port));
+
+if(e.PRIDE_RELAY==='true'&&cloud)server.once('listening',()=>startRelay(server.address().port));

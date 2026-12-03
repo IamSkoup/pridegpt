@@ -1,4 +1,5 @@
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from 'node:crypto';
+import {relaySecret} from './relay.js';
 import {promisify} from 'node:util';
 import {auth,cloud,read,change,put,fail} from './store.js';
 const derive=promisify(scrypt), hash=s=>createHash('sha256').update(s).digest('hex');
@@ -6,8 +7,15 @@ const cookie=req=>(req.headers.cookie||'').match(/(?:^|; )pride=([a-f0-9]{64})(?
 export const profile=(uid,name,email)=>({uid,name,email,created:Date.now(),prefs:{},projects:[],gallery:[],history:[]});
 export async function identify(req){
  if(cloud){
- const token=(req.headers.authorization||'').replace(/^Bearer /,'');if(!token)fail(401,'Войдите в аккаунт');
- let claims;try{claims=await auth.verifyIdToken(token,true);}catch{fail(401,'Сессия истекла');}
+ const token=(req.headers.authorization||'').replace(/^Bearer /,'');let claims;
+ if(process.env.PRIDE_RELAY==='true' && req.socket.remoteAddress==='127.0.0.1' && req.headers['x-pride-relay']===relaySecret){
+  const account=await auth.getUser(decodeURIComponent(req.headers['x-pride-uid']));
+  if(account.disabled)fail(403,'Аккаунт заблокирован');
+  claims={uid:account.uid,email:account.email,name:account.displayName,email_verified:account.emailVerified,admin:account.customClaims?.admin===true};
+ }else{
+  if(!token)fail(401,'Войдите в аккаунт');
+  try{claims=await auth.verifyIdToken(token,true);}catch{fail(401,'Сессия истекла');}
+ }
  if(!claims.email_verified)fail(403,'Подтвердите электронную почту');
  const uid=claims.uid;if(!await read('u/'+uid))await change(['u/'+uid,'stats'],s=>{if(!s['u/'+uid]){s['u/'+uid]=profile(uid,claims.name||claims.email.split('@')[0],claims.email);(s.stats??={users:0}).users++;}});
  return {uid,admin:claims.admin===true};
