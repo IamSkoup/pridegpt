@@ -1,9 +1,14 @@
+import {createHash} from 'node:crypto';
 import {catalogue} from './server/catalog.js';
 import {cp,readFile,writeFile} from 'node:fs/promises';
 import {defaultPlans} from './server/policy.js';
 const dest='hosting-dist';
 await cp('public',dest,{recursive:true});
+const entry=await readFile(dest+'/assets/app.js');
+const version=createHash('sha256').update(entry).digest('hex').slice(0,16);
+const entryPath='/assets/app-'+version+'.js';
+await writeFile(dest+entryPath,entry);
 const shell=await readFile('public/index.html','utf8');
-await writeFile(dest+'/index.html',shell.replace('<head>','<head><meta name="pride-hosted" content="firebase">'));
+await writeFile(dest+'/index.html',shell.replace('/assets/app.js',entryPath).replace('<head>','<head><meta name="pride-hosted" content="firebase">'));
 const firebase=JSON.parse(await readFile('firebase.public.json','utf8'));
 await writeFile(dest+'/hosting-config.json',JSON.stringify({cloud:true,localServal:false,models:await catalogue(),plans:defaultPlans,families:['Serval','Cheetah','Leopard','Lion'],searchProvider:'Wiby + Wikipedia',firebase}));

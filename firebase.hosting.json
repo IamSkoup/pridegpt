@@ -17,6 +17,15 @@
             "value": "no-referrer"
           }
         ]
+      },
+      {
+        "source": "/{,index.html,login,register,sw.js,hosting-config.json}",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
       }
     ],
     "rewrites": [
