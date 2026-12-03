@@ -7,10 +7,35 @@ import {defaults as toolCosts} from './tools.js';
 const e=process.env,providers=JSON.parse(readFileSync(new URL('../providers.json',import.meta.url)));
 export async function config(){return {toolCosts,plans:defaultPlans,models:providers.models,prompt:defaultPrompt,maintenance:false,dailyUSD:Number(e.GLOBAL_DAILY_USD||0),monthlyUSD:Number(e.GLOBAL_MONTHLY_USD||0),...await read('config')};}
 export async function* chunks(body){
- let buffer='',decoder=new TextDecoder();for await(const bytes of body){
- buffer+=decoder.decode(bytes,{stream:true});let pos;while((pos=buffer.indexOf('\n'))>=0){let line=buffer.slice(0,pos).trim();buffer=buffer.slice(pos+1);if(!line.startsWith('data:'))continue;
- const data=line.slice(5).trim();if(data==='[DONE]')return;const event=JSON.parse(data);if(event.error)fail(502,'Шлюз прервал ответ');yield event;}}
- fail(502,'Поток прерван поставщиком');}
+ const decoder=new TextDecoder();
+ async function* lines(){
+  let buffer='';
+  for await(const bytes of body){
+   buffer+=decoder.decode(bytes,{stream:true});
+   let end;
+   while((end=buffer.indexOf('\n'))>=0){
+    yield buffer.slice(0,end);
+    buffer=buffer.slice(end+1);
+   }
+  }
+  yield buffer+decoder.decode();
+ }
+ for await(const line of lines()){
+  if(!line.startsWith('data:'))continue;
+  const data=line.slice(5).trim();
+  if(!data)continue;
+  if(data==='[DONE]')return;
+  let event;
+  try{event=JSON.parse(data);}catch{fail(502,'Некорректное событие шлюза');}
+  if(!event||typeof event!=='object'||event.error)fail(502,'Шлюз прервал ответ');
+  yield event;
+ }
+ fail(502,'Поток прерван поставщиком');
+}
+export function billedTokens(usage,weight,reserved,delivered){
+ const total=usage?.total_tokens;
+ return Number.isSafeInteger(total)&&total>=0?total*weight:delivered?reserved:0;
+}
 export async function generate(user,b,res){
  const cfg=await config(),plan=activePlan(user),{mode,family,level,id}=b,uid=user.uid;
  if(!allowed(plan,mode,family,level))fail(403,'Режим или уровень недоступен на вашем тарифе');
@@ -44,7 +69,7 @@ export async function generate(user,b,res){
  res.write(JSON.stringify({done:true})+'\n');
  }finally{
  const actual=usage?(Number(usage.cost??((usage.prompt_tokens*m.inputUsdPerMillion+usage.completion_tokens*m.outputUsdPerMillion)/1e6))):started?maximum:0;
- await settle(uid,id,bill?(usage?usage.total_tokens*weight:delivered?budget:0):0,false,Number.isFinite(actual)?actual:maximum);}
+ await settle(uid,id,bill?billedTokens(usage,weight,budget,delivered):0,false,Number.isFinite(actual)&&actual>=0?actual:maximum);}
 }
 async function cf(model,payload){
  const url='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(e.IMAGE_PROVIDER_ACCOUNT_ID)+'/ai/run/'+model;
