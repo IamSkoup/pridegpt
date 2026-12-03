@@ -1,3 +1,4 @@
+import {validateRelease} from './release.js';
 import {assist} from './assist.js';
 import http from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
@@ -12,6 +13,7 @@ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg
 const json=(res,v)=>{res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(v??{}));};
 const idOK=x=>typeof x==='string'&&/^[a-z0-9-]{1,64}$/i.test(x);
 async function body(req){if(!req.headers['content-type']?.includes('application/json'))fail(415,'Ожидается JSON');let size=0,arr=[];for await(const b of req){size+=b.length;if(size>(req.url==='/api/assist'?8500000:900000))fail(413,'Файл слишком велик');arr.push(b);}try{return JSON.parse(Buffer.concat(arr).toString());}catch{fail(400,'Ошибка JSON');}}
+validateRelease(e);
 const server=http.createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname,method=req.method;
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');

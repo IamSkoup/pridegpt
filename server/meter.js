@@ -19,6 +19,6 @@ export async function reserve(uid,id,plan,cost,image,usd,config){
 export async function settle(uid,id,cost,image,usd){
  const keys=['meter/'+uid,'spend','operation/'+uid+'/'+id];
  await change(keys,s=>{const [m,g,r]=keys;if(!s[r]?.rows)return;
- for(const [doc,k,end,n] of s[r].rows){let w=s[doc]?.[k];if(w?.end===end)w.used+=Math.min(n,doc===g?usd:k==='images'?Number(image):cost)-n;}
+ for(const [doc,k,end,n] of s[r].rows){let w=s[doc]?.[k];if(w?.end===end)w.used+=(doc===g?usd:k==='images'?Number(image):cost)-n;}
  if(s[m].operation===id)s[m].busy=0;s[r]={finished:Date.now(),cost,usd};s[g].requests=(s[g].requests||0)+1;s[g].images=(s[g].images||0)+Number(image);
  });}

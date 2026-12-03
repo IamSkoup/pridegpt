@@ -4,7 +4,7 @@ import {reserve,settle} from './meter.js';
 // The model chooses indices from an allowlist assembled from this user's attachments and links.
 // Search snippets and document content never enter the tool-choice prompt.
 export async function chooseSteps(ctx,question,actions){
- if(actions.length<2||!process.env.LOCAL_SERVAL||actions.length>12)return actions;
+ if(actions.length<2||process.env.LOCAL_SERVAL!=='true'||actions.length>12)return actions;
  const {cfg,user}=ctx,id=randomUUID();await reserve(user.uid,id,cfg.plans[activePlan(user)],120,false,0,cfg);let used=false;
  try{
  const names=[...new Set(actions.map(a=>a.name))];const tools=names.map(name=>({type:'function',function:{name,description:'Perform the listed task on the selected input',parameters:{type:'object',properties:{index:{type:'integer',enum:actions.flatMap((a,i)=>a.name===name?[i]:[])}},required:['index']}}}));
