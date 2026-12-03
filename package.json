@@ -1,0 +1,28 @@
+{
+  "name": "pridegpt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/main.js",
+    "build": "node build.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dompurify": "^3.3.0",
+    "esbuild": "^0.25.11",
+    "fflate": "^0.8.2",
+    "firebase": "^12.4.0",
+    "firebase-admin": "^13.5.0",
+    "highlight.js": "^11.11.1",
+    "ipaddr.js": "^2.5.0",
+    "katex": "^0.16.22",
+    "lucide-static": "^0.536.0",
+    "marked": "^16.4.0",
+    "quickjs-emscripten": "^0.32.0",
+    "skulpt": "^1.2.0"
+  }
+}

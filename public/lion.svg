@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img" aria-label="PrideGPT">
+  <defs>
+    <linearGradient id="mane" x1=".18" y1="0" x2=".83" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffc078"/><stop offset=".55" stop-color="#f79046"/><stop offset="1" stop-color="#ce5b1e"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#mane)">
+    <path d="M39.9 3.5 50 10l9-1 10 11-1 9 7 11-6 4 1 10-11 2-2 8-11 2-6 10-6-10-11-2-2-8-11-2 1-10-6-4 7-11-1-9 10-11 9 1z"/>
+  </g>
+  <g fill="#241710">
+    <path d="m19 20 4-5 7 4-6 4-2 6zm42 0-4-5-7 4 6 4 2 6z"/>
+    <path d="m17 35 7-9 11 5 5-9 5 9 11-5 7 9-10-3-5 3-4 11-2-13-2-4-2 4-2 13-4-11-5-3z"/>
+    <path d="m23 35 10 3 2 4-7-3zm34 0-10 3-2 4 7-3z"/>
+    <path d="m32 48 4-4h8l4 4-7 6v3l6 3-7-1-7 1 6-3v-3z"/>
+    <path d="m17 39 5 11 7 3 3 7-7-5-7-1zm46 0-5 11-7 3-3 7 7-5 7-1zM35 64l5 3 5-3-5 8z"/>
+  </g>
+</svg>
